@@ -116,8 +116,8 @@ async function crud(request, env, table, id, url) {
 
   if (request.method === 'DELETE') {
     if (!id) return fail(400, 'id required');
-    await env.DB.prepare(`DELETE FROM ${table} WHERE id = ?`).bind(id).run();
-    return json({ ok: true });
+    const gone = await env.DB.prepare(`DELETE FROM ${table} WHERE id = ? RETURNING id`).bind(id).first();
+    return gone ? json({ ok: true, deleted: id }) : fail(404, 'not found');
   }
 
   const body = await readBody(request);

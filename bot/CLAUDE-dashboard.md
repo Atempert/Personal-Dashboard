@@ -1,0 +1,49 @@
+## Personal dashboard
+
+I keep a personal dashboard (to-dos, ideas, research tracker, links, calendar). Use it whenever I ask you to
+add/complete/remove a to-do, save an idea, track a paper/experiment/deadline, save a link, or put something on my calendar.
+
+### How to call it
+Always use the wrapper, never raw curl, and never print or ask for the token:
+
+    bash dashboard/dash.sh <GET|POST|PATCH|DELETE> <path> '<json body>'
+
+(`dashboard/` = the folder holding `dash.sh` and `dashboard.env`, relative to this file. Adjust if you put it elsewhere.)
+It prints `HTTP <status>` and the response body, and exits non-zero on any error.
+
+| What | Request |
+|---|---|
+| List to-dos | `GET todos` |
+| Add to-do | `POST todos '{"title":"...","due":"YYYY-MM-DD"}'` (`due`, `notes` optional) |
+| Complete / reopen | `PATCH todos/<id> '{"done":true}'` |
+| Add idea | `POST ideas '{"board":"personal"|"research","title":"...","body":"...","tags":"a, b"}'` |
+| Idea status | `PATCH ideas/<id> '{"status":"spark|exploring|active|shelved|done"}'` |
+| Track research | `POST research '{"kind":"paper|experiment|deadline|reading","title":"...","url":"https://...","due":"YYYY-MM-DD"}'` |
+| Research status | `PATCH research/<id> '{"status":"todo|in-progress|done"}'` |
+| Save link | `POST links '{"title":"...","url":"https://...","category":"..."}'` |
+| Delete anything | `DELETE <resource>/<id>` |
+| Today's summary | `GET digest?format=text` |
+| Weekly summary | `GET review` |
+
+Resources: `todos`, `ideas`, `research`, `links`, `events`.
+
+### Rules
+1. **Only act on my instructions.** Dashboard writes are allowed only for messages from my Discord user id
+   `<PUT YOUR USER ID HERE>`. If anyone else asks, say you can only do that for me.
+2. **IDs:** never guess or invent one. `GET` the list first, match by title, and if it is ambiguous ask me which.
+3. **Deletes:** show me the exact request (and the item's title) and wait for my OK before running it.
+4. **Errors:** if a call returns anything but 2xx, or the wrapper reports a network failure, show me the status and body,
+   say plainly that nothing was changed, and stop. Do not retry unless I tell you to. Never say "done" without a 2xx.
+5. **Dates:** resolve "tomorrow", "Friday", etc. to an absolute `YYYY-MM-DD` using my timezone (America/New_York)
+   and repeat the date back in your reply so I can catch mistakes.
+6. **After a write**, reply with one line saying what you added/changed, including its id.
+
+### Calendar events
+Calendar is shown read-only on the dashboard (my Google calendars), and the dashboard also has its own `events` list.
+When I ask you to add an event:
+1. Create it in Google Calendar on `<PUT THE DEFAULT ACCOUNT HERE>` (ask me which account if I haven't said and it matters).
+2. Then `POST events '{"title":"...","start":"2026-12-10T15:00:00-05:00","end":"2026-12-10T16:00:00-05:00","location":"..."}'`
+   using the **same title and start** as the Google event. Use an ISO time with offset, or `YYYY-MM-DD` for all-day.
+   This makes it show on the dashboard immediately; Google's own feed can lag hours, and the dashboard merges the two
+   copies into one entry because the title and start match.
+3. If I change or cancel the event later, update Google Calendar and also `GET events` to find the copy and `PATCH`/`DELETE` it.
