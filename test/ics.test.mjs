@@ -71,3 +71,47 @@ test('different events at the same time are NOT merged', () => {
   const out = dedupe([mk('Gym', 'Personal'), mk('Dinner with Sam', 'Added by Claude'), mk('Café', 'A'), mk('Cafe', 'B')]);
   assert.equal(out.length, 4);
 });
+
+const ev = (title, start, src = 'Alex', allDay = false) =>
+  toItem({ title, location: '', allDay, startUtc: iso(start), endUtc: iso(start) + 3600000 }, src);
+
+test('flight duplicates collapse, keeping the non-"Flight to" version', () => {
+  const out = dedupe([
+    ev('Flight to Charlotte (AA 5386)', '2026-12-06T06:00:00Z'),       // Gmail auto copy, 5h off
+    ev('✈ MLB→CLT • AA 5386', '2026-12-06T11:00:00Z'),
+    ev('Flight to San Francisco (AA 2651)', '2026-12-06T09:30:00Z'),
+    ev('✈ CLT→SFO • AA 2651', '2026-12-06T14:30:00Z'),
+  ]);
+  assert.deepEqual(out.map((o) => o.title), ['✈ MLB→CLT • AA 5386', '✈ CLT→SFO • AA 2651']);
+  assert.deepEqual(out[0].alsoListedAs, ['Flight to Charlotte (AA 5386)']);
+});
+
+test('flight merge works regardless of input order and with 3 copies', () => {
+  const out = dedupe([
+    ev('✈ MLB→CLT • AA 5386', '2026-12-06T11:00:00Z'),
+    ev('Flight to Charlotte (AA 5386)', '2026-12-06T06:00:00Z'),
+    ev('Flight to Charlotte (AA 5386)', '2026-12-06T06:00:00Z', 'Other'),
+  ]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].title, '✈ MLB→CLT • AA 5386');
+  assert.ok(out[0].sources.includes('Other'));
+});
+
+test('flight merge does NOT hit different flights, other days, or non-flight titles', () => {
+  const out = dedupe([
+    ev('Flight to Charlotte (AA 5386)', '2026-12-06T06:00:00Z'),
+    ev('Flight to Denver (AA 2651)', '2026-12-06T07:00:00Z'),         // different code
+    ev('✈ MLB→CLT • AA 5386', '2026-12-13T11:00:00Z'),               // same code, a week later
+    ev('Q4 review 2026 planning', '2026-12-06T15:00:00Z'),            // looks code-ish, not a flight
+    ev('Q4 review 2026 planning', '2026-12-06T16:00:00Z'),
+  ]);
+  assert.equal(out.length, 5);
+});
+
+test('if no non-"Flight to" copy exists, one entry is still kept', () => {
+  const out = dedupe([
+    ev('Flight to Charlotte (AA 5386)', '2026-12-06T06:00:00Z'),
+    ev('Flight to CLT (AA 5386)', '2026-12-06T07:00:00Z'),
+  ]);
+  assert.equal(out.length, 1);
+});

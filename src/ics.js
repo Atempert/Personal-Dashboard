@@ -293,6 +293,43 @@ export function toItem(o, source) {
   };
 }
 
+// Flight entries often arrive twice (e.g. Gmail's auto-created "Flight to X (AA 123)" plus a travel app's
+// "✈ MLB→CLT • AA 123"). Treat timed events that mention the same flight code within 12h as one.
+const FLIGHT_CODE = /\b[A-Z]{2}\s?\d{2,4}\b/;
+const FLIGHT_HINT = /flight|✈|→/i;
+const FLIGHT_WINDOW_MS = 12 * 3600 * 1000;
+
+function flightCode(it) {
+  if (it.allDay || !FLIGHT_HINT.test(it.title)) return null;
+  const m = FLIGHT_CODE.exec(it.title);
+  return m ? m[0].replace(/\s/g, '') : null;
+}
+
+// Lower rank wins. Gmail's auto "Flight to ..." copies lose to any other version of the same flight.
+const flightRank = (it) => (/^flight to\b/i.test(it.title) ? 1 : 0);
+
+function mergeFlights(items) {
+  const keep = [];
+  const byCode = new Map(); // code -> kept items for that code
+  for (const it of [...items].sort((a, b) => a.start.localeCompare(b.start))) {
+    const code = flightCode(it);
+    const group = code ? (byCode.get(code) || byCode.set(code, []).get(code)) : null;
+    const twin = group?.find((k) => Math.abs(Date.parse(k.start) - Date.parse(it.start)) <= FLIGHT_WINDOW_MS);
+    if (!twin) { keep.push(it); group?.push(it); continue; }
+    const winner = flightRank(it) < flightRank(twin) ? it : twin;
+    const loser = winner === it ? twin : it;
+    const sources = [...new Set([...winner.sources, ...loser.sources])];
+    const also = [...(winner.alsoListedAs || []), loser.title, ...(loser.alsoListedAs || [])];
+    if (winner === it) { // replace the previously kept twin in place
+      keep[keep.indexOf(twin)] = it;
+      group[group.indexOf(twin)] = it;
+    }
+    winner.sources = sources;
+    winner.alsoListedAs = also;
+  }
+  return keep;
+}
+
 // Same title + same start == the same event, even if it lives on both accounts.
 export function dedupe(items) {
   const map = new Map();
@@ -303,5 +340,6 @@ export function dedupe(items) {
     for (const s of it.sources) if (!hit.sources.includes(s)) hit.sources.push(s);
     if (!hit.location && it.location) hit.location = it.location;
   }
-  return [...map.values()].sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
+  return mergeFlights([...map.values()])
+    .sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
 }

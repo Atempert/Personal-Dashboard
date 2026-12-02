@@ -107,7 +107,7 @@ async function loadAgenda() {
       el('h4', {}, dayLabel(d, zone)),
       el('ul', {}, byDay.get(d).sort((a, b) => a.sort.localeCompare(b.sort)).map((e) => el('li', {},
         el('span', { class: 'time' }, e.allDay ? 'All day' : new Intl.DateTimeFormat([], { timeZone: zone, hour: 'numeric', minute: '2-digit' }).format(new Date(e.start))),
-        el('span', { class: 'grow' }, e.title, e.location ? el('span', { class: 'muted' }, ` · ${e.location}`) : null),
+        el('span', { class: 'grow', title: e.alsoListedAs ? `Duplicate hidden: ${e.alsoListedAs.join('; ')}` : null }, e.title, e.location ? el('span', { class: 'muted' }, ` · ${e.location}`) : null),
         e.sources.length > 1 ? el('span', { class: 'chip', title: 'On both calendars — shown once' }, e.sources.length === 2 ? 'both' : `${e.sources.length} cals`) : el('span', { class: 'chip' }, e.sources[0]),
       )))));
     fill(box, 
