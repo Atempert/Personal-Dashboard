@@ -18,13 +18,16 @@ Needs a free Cloudflare account and Node 20+.
 ```bash
 npm install
 npx wrangler login
-npx wrangler d1 create personal-dashboard      # copy the database_id into wrangler.toml
+npx wrangler d1 create personal-dashboard      # copy ONLY the database_id into wrangler.toml
 npm run db:init                                # creates the tables
 npx wrangler secret put API_TOKEN              # any long random string
 npx wrangler secret put ICS_FEEDS              # see below
 npx wrangler secret put DISCORD_WEBHOOK_URL    # optional: Discord channel > Integrations > Webhooks
 npm run deploy
 ```
+
+> **Keep `binding = "DB"` in `wrangler.toml`.** `wrangler d1 create` prints a suggested snippet with a different
+> binding name; don't use it. The code reads the database as `env.DB`, so only the `database_id` line should change.
 
 ### Calendar feeds
 Two personal calendars use their private iCal address. In Google Calendar (web), sign in as each account:
@@ -65,6 +68,7 @@ Reads are public (`GET`). Writes need `Authorization: Bearer <API_TOKEN>`. All b
 | `/api/events` | `title`*, `start`* (ISO 8601 with offset/Z, or YYYY-MM-DD for all-day), `end`, `location`, `notes` |
 
 `GET /api/<resource>`, `POST /api/<resource>`, `PATCH /api/<resource>/<id>`, `DELETE /api/<resource>/<id>`.
+Send now (token required): `POST /api/digest`, `POST /api/review` post to the Discord webhook immediately.
 Also: `GET /api/calendar?days=14`, `GET /api/weather`, `GET /api/digest?format=text`, `GET /api/review`, `GET /api/health`.
 
 Example (what the Discord bot does):
@@ -75,6 +79,19 @@ curl -X POST https://YOUR-SITE.workers.dev/api/todos \
   -d '{"title":"Email Dr. Lee","due":"2026-12-10"}'
 ```
 
+## Discord bot
+
+`bot/dash.sh` is a small client the bot runs (it reads the URL and token from a git-ignored `dashboard.env`, and passes the
+token to curl on stdin so it never appears in commands). `bot/CLAUDE-dashboard.md` is the instruction block to append to the
+bot's `CLAUDE.md`. Setup details are in those files.
+
+## Behavior notes
+
+- Calendar de-duplication: same title + same start time = one entry (badged "both" when it came from two feeds).
+- Flight duplicates (e.g. Gmail's auto "Flight to X (AA 123)" and a travel app's entry) collapse by flight code within 12 hours.
+- Cron times are UTC: the daily digest is 7am ET in winter and 8am ET in summer.
+- Writes need the bearer token; reads are public. Keep the URL private.
+
 ## Layout
 
 ```
@@ -82,6 +99,7 @@ src/worker.js   API, weather, calendar merge, digest/review, cron
 src/ics.js      ICS parser, recurrence expansion, de-duplication
 public/         static frontend (index.html, app.js, style.css, PWA files)
 schema.sql      D1 tables
-test/           parser tests
+test/           parser, de-duplication and flight-merge tests
+bot/            Discord bot client script and instructions
 docs/discord-bot-prompt.md   what to ask your Discord bot
 ```
