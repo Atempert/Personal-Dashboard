@@ -24,6 +24,8 @@ It prints `HTTP <status>` and the response body, and exits non-zero on any error
 | Delete anything | `DELETE <resource>/<id>` |
 | Today's summary | `GET digest?format=text` |
 | Weekly summary | `GET review` |
+| Post today's digest to the Discord channel now | `POST digest` (no body) |
+| Post the weekly review to the channel now | `POST review` (no body) |
 
 Resources: `todos`, `ideas`, `research`, `links`, `events`.
 
