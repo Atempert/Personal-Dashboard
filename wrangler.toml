@@ -1,0 +1,26 @@
+name = "personal-dashboard"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+# Static frontend. Requests that don't match a file fall through to the Worker (/api/*).
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Run `npx wrangler d1 create personal-dashboard` and paste the database_id here.
+[[d1_databases]]
+binding = "DB"
+database_name = "personal-dashboard"
+database_id = "REPLACE_WITH_DATABASE_ID"
+
+# Cron times are UTC. 12:00 UTC = 7am EST / 8am EDT.
+[triggers]
+crons = ["0 12 * * *", "0 14 * * 0"]   # daily digest, weekly review (Sundays)
+
+[vars]
+TZ = "America/New_York"
+
+# Secrets (set with `npx wrangler secret put NAME`):
+#   API_TOKEN            required - bearer token needed for every write (UI + Discord bot)
+#   ICS_FEEDS            JSON, e.g. [{"name":"Personal","url":"https://..."},{"name":"School","url":"https://..."}]
+#   DISCORD_WEBHOOK_URL  optional - where the daily digest / weekly review get posted

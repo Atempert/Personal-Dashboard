@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Dashboard</title>
+  <meta name="theme-color" content="#0f172a">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="clocks" id="clocks" aria-label="Local times"></div>
+    <button id="settings-btn" class="ghost" title="Access token">🔑</button>
+  </header>
+
+  <main class="grid">
+    <section class="card wide" id="agenda"><h2>Calendar <small>next 14 days</small></h2><div class="body">Loading…</div></section>
+    <section class="card wide" id="weather"><h2>Weather</h2><div class="body">Loading…</div></section>
+    <section class="card" id="todos"><h2>To-do</h2><div class="body"></div></section>
+    <section class="card" id="ideas"><h2>Ideas</h2><div class="body"></div></section>
+    <section class="card" id="research"><h2>Research tracker</h2><div class="body"></div></section>
+    <section class="card" id="links"><h2>Links</h2><div class="body"></div></section>
+    <section class="card wide" id="review"><h2>Weekly review</h2><div class="body"></div></section>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h3>Access token</h3>
+      <p>Anyone can view this page. Adding or changing things needs the token. It is stored only in this browser.</p>
+      <input id="token-input" type="password" placeholder="API token" autocomplete="off">
+      <div class="row"><button value="save" class="primary">Save</button><button value="cancel">Cancel</button><button value="clear" class="danger">Clear</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
