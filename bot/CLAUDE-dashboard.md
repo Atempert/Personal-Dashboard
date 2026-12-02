@@ -41,7 +41,7 @@ Resources: `todos`, `ideas`, `research`, `links`, `events`.
 ### Calendar events
 Calendar is shown read-only on the dashboard (my Google calendars), and the dashboard also has its own `events` list.
 When I ask you to add an event:
-1. Create it in Google Calendar on `<PUT THE DEFAULT ACCOUNT HERE>` (ask me which account if I haven't said and it matters).
+1. Create it in Google Calendar on `tempert.alex.jet@gmail.com` (my primary calendar). Use `atempert2017@my.fit.edu` only if I say it's a school/FIT item.
 2. Then `POST events '{"title":"...","start":"2026-12-10T15:00:00-05:00","end":"2026-12-10T16:00:00-05:00","location":"..."}'`
    using the **same title and start** as the Google event. Use an ISO time with offset, or `YYYY-MM-DD` for all-day.
    This makes it show on the dashboard immediately; Google's own feed can lag hours, and the dashboard merges the two

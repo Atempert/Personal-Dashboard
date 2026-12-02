@@ -26,14 +26,22 @@ npx wrangler secret put DISCORD_WEBHOOK_URL    # optional: Discord channel > Int
 npm run deploy
 ```
 
-### Getting your two calendar feeds
-Google Calendar (web) > Settings > your calendar > **Integrate calendar** > **Secret address in iCal format**. Do that for each account, then:
+### Calendar feeds
+Two personal calendars use their private iCal address. In Google Calendar (web), sign in as each account:
+Settings > your calendar > **Integrate calendar** > **Secret address in iCal format**.
+Do this for `tempert.alex.jet@gmail.com` and `atempert2017@my.fit.edu`. Treat those URLs like passwords.
+
+The holiday calendars are public, so their URLs below need no secret. Put it all in the `ICS_FEEDS` secret as one line of JSON:
 
 ```json
-[{"name":"Personal","url":"https://calendar.google.com/calendar/ical/.../basic.ics"},
- {"name":"School","url":"https://calendar.google.com/calendar/ical/.../basic.ics"}]
+[{"name":"Alex","url":"PASTE tempert.alex.jet secret iCal URL"},
+ {"name":"FIT","url":"PASTE atempert2017 secret iCal URL"},
+ {"name":"US holidays","url":"https://calendar.google.com/calendar/ical/en.usa%23holiday%40group.v.calendar.google.com/public/basic.ics"},
+ {"name":"Christian holidays","url":"https://calendar.google.com/calendar/ical/en.christian%23holiday%40group.v.calendar.google.com/public/basic.ics"}]
 ```
-Treat those URLs like passwords. Google can take a few hours to reflect new events in these feeds, which is why events added through this app's API show up immediately.
+
+If a feed can't be loaded, the dashboard shows a warning under the calendar instead of failing silently.
+Google can take a few hours to reflect new events in these feeds, which is why events added through this app's API show up immediately.
 
 ## Local development
 
