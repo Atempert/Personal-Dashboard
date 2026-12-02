@@ -1,4 +1,6 @@
 name = "personal-dashboard"
+workers_dev = true
+preview_urls = false
 main = "src/worker.js"
 compatibility_date = "2025-01-01"
 
@@ -15,7 +17,7 @@ database_id = "REPLACE_WITH_DATABASE_ID"
 
 # Cron times are UTC. 12:00 UTC = 7am EST / 8am EDT.
 [triggers]
-crons = ["0 12 * * *", "0 14 * * 0"]   # daily digest, weekly review (Sundays)
+crons = ["0 12 * * *", "0 14 * * SUN"]   # daily digest, weekly review (Sundays)
 
 [vars]
 TZ = "America/New_York"

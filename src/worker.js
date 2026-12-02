@@ -347,7 +347,7 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    const weekly = event.cron === '0 14 * * 0';
+    const weekly = event.cron === '0 14 * * SUN'; // must match the cron in wrangler.toml
     const text = weekly ? (await buildReview(env, ctx)).text : (await buildDigest(env, ctx)).text;
     await postToDiscord(env, text);
   },
