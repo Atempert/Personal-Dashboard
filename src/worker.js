@@ -306,12 +306,14 @@ async function buildReview(env, ctx) {
 }
 
 async function postToDiscord(env, content) {
-  if (!env.DISCORD_WEBHOOK_URL) return;
-  await fetch(env.DISCORD_WEBHOOK_URL, {
+  if (!env.DISCORD_WEBHOOK_URL) throw new Error('DISCORD_WEBHOOK_URL is not set');
+  const res = await fetch(env.DISCORD_WEBHOOK_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ content: content.slice(0, 1990) }),
+    // allowed_mentions: event/to-do titles must never be able to ping @everyone or users.
+    body: JSON.stringify({ content: content.slice(0, 1990), allowed_mentions: { parse: [] } }),
   });
+  if (!res.ok) throw new Error(`Discord webhook returned ${res.status}`);
 }
 
 // ---- entrypoints ---------------------------------------------------------
@@ -332,6 +334,14 @@ export default {
       if (resource === 'calendar' && request.method === 'GET') {
         const days = Math.min(60, Math.max(1, Number(url.searchParams.get('days')) || 14));
         return json(await calendar(env, ctx, days));
+      }
+      // POST /api/digest and POST /api/review send to Discord right now (token required): handy for testing.
+      if ((resource === 'digest' || resource === 'review') && request.method === 'POST') {
+        if (!authorized(request, env)) return fail(401, 'missing or invalid bearer token');
+        if (!env.DISCORD_WEBHOOK_URL) return fail(400, 'DISCORD_WEBHOOK_URL is not set');
+        const d = resource === 'digest' ? await buildDigest(env, ctx) : await buildReview(env, ctx);
+        await postToDiscord(env, d.text);
+        return json({ ok: true, posted: resource });
       }
       if (resource === 'digest' && request.method === 'GET') {
         const d = await buildDigest(env, ctx);
