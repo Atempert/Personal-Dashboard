@@ -1,0 +1,54 @@
+CREATE TABLE IF NOT EXISTS todos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  notes TEXT,
+  due TEXT,                       -- YYYY-MM-DD
+  done INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  completed_at TEXT,
+  source TEXT,                    -- e.g. 'email' for to-dos created from the inbox check
+  ref TEXT                        -- opaque id from the creator; never returned by the API; prevents duplicates
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_todos_ref ON todos(ref) WHERE ref IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS ideas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  board TEXT NOT NULL DEFAULT 'personal',   -- personal | research
+  title TEXT NOT NULL,
+  body TEXT,
+  tags TEXT,
+  status TEXT NOT NULL DEFAULT 'spark',     -- spark | exploring | active | shelved | done
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS research (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL DEFAULT 'paper',       -- paper | experiment | deadline | reading
+  title TEXT NOT NULL,
+  url TEXT,
+  due TEXT,
+  status TEXT NOT NULL DEFAULT 'todo',      -- todo | in-progress | done
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  url TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'general',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Events added through the API (e.g. by the Discord bot). Merged into the calendar view.
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  start TEXT NOT NULL,            -- ISO 8601 with offset/Z, or YYYY-MM-DD for all-day
+  "end" TEXT,
+  all_day INTEGER NOT NULL DEFAULT 0,
+  location TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
