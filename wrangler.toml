@@ -21,6 +21,8 @@ crons = ["0 12 * * *", "0 14 * * SUN"]   # daily digest, weekly review (Sundays)
 
 [vars]
 TZ = "America/New_York"
+# The digest/review may only be posted to this Discord channel; the Worker checks the webhook belongs to it.
+DISCORD_CHANNEL_ID = "1577688136493047808"
 
 # Secrets (set with `npx wrangler secret put NAME`):
 #   API_TOKEN            required - bearer token needed for every write (UI + Discord bot)

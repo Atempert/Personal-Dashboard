@@ -305,9 +305,25 @@ async function buildReview(env, ctx) {
   return { stats, completed: doneList, ideas: ideaList, text: lines.join('\n'), tz };
 }
 
+// A webhook can only ever post to the one channel it was created in. If DISCORD_CHANNEL_ID is set, confirm the
+// webhook really belongs to that channel before posting, so a wrong/rotated webhook can never post somewhere else.
+let verifiedWebhook = null;
+
 async function postToDiscord(env, content) {
-  if (!env.DISCORD_WEBHOOK_URL) throw new Error('DISCORD_WEBHOOK_URL is not set');
-  const res = await fetch(env.DISCORD_WEBHOOK_URL, {
+  const url = env.DISCORD_WEBHOOK_URL;
+  if (!url) throw new Error('DISCORD_WEBHOOK_URL is not set');
+
+  if (env.DISCORD_CHANNEL_ID && verifiedWebhook !== url) {
+    const info = await fetch(url); // GET on a webhook URL returns its metadata, including channel_id
+    if (!info.ok) throw new Error(`Discord webhook lookup returned ${info.status}`);
+    const { channel_id } = await info.json();
+    if (channel_id !== env.DISCORD_CHANNEL_ID) {
+      throw new Error(`webhook posts to channel ${channel_id}, not the allowed channel ${env.DISCORD_CHANNEL_ID}; refusing to post`);
+    }
+    verifiedWebhook = url;
+  }
+
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     // allowed_mentions: event/to-do titles must never be able to ping @everyone or users.

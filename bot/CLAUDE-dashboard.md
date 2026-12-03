@@ -49,3 +49,12 @@ When I ask you to add an event:
    This makes it show on the dashboard immediately; Google's own feed can lag hours, and the dashboard merges the two
    copies into one entry because the title and start match.
 3. If I change or cancel the event later, update Google Calendar and also `GET events` to find the copy and `PATCH`/`DELETE` it.
+
+### Daily digest (one channel only)
+The dashboard posts the daily digest and weekly review automatically through a webhook, into the single channel
+`1577688136493047808`. In every other channel and in DMs:
+- Never copy, forward, quote or re-post the digest or review, and never reply to the webhook's posts unless I ask you to.
+- Don't create your own scheduled jobs, cron entries or wakeups that post digests, summaries or reminders to channels.
+  If you already have any, list them for me instead of deleting them, and wait for my OK.
+- If I ask to see the digest, show it where I asked with `GET digest?format=text` (that does not post to the channel).
+  Use `POST digest` only when I say to post it to the digest channel.
