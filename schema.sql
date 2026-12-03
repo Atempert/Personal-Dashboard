@@ -5,8 +5,11 @@ CREATE TABLE IF NOT EXISTS todos (
   due TEXT,                       -- YYYY-MM-DD
   done INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  completed_at TEXT
+  completed_at TEXT,
+  source TEXT,                    -- e.g. 'email' for to-dos created from the inbox check
+  ref TEXT                        -- opaque id from the creator; never returned by the API; prevents duplicates
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_todos_ref ON todos(ref) WHERE ref IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS ideas (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

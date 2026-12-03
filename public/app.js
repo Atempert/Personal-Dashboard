@@ -163,7 +163,7 @@ async function loadTodos() {
     const today = todayStr(Intl.DateTimeFormat().resolvedOptions().timeZone);
     const row = (t) => el('li', { class: t.done ? 'done' : '' },
       el('input', { type: 'checkbox', checked: !!t.done, 'aria-label': 'done', onchange: act((ev) => api(`todos/${t.id}`, { method: 'PATCH', body: { done: ev.target.checked } }), loadTodos) }),
-      el('span', { class: 'grow' }, t.title),
+      el('span', { class: 'grow' }, t.source === 'email' ? '✉️ ' : null, t.title),
       t.due ? el('span', { class: `muted ${!t.done && t.due < today ? 'overdue' : ''}` }, t.due) : null,
       el('button', { class: 'x', title: 'Delete', onclick: act(() => api(`todos/${t.id}`, { method: 'DELETE' }), loadTodos) }, '✕'));
     const form = el('form', { class: 'add', onsubmit: act(async (ev) => {

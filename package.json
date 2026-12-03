@@ -7,6 +7,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:init": "wrangler d1 execute personal-dashboard --remote --file=schema.sql",
+    "db:migrate": "wrangler d1 execute personal-dashboard --remote --file=migrations/0001_todo_source_ref.sql",
     "db:init:local": "wrangler d1 execute personal-dashboard --local --file=schema.sql",
     "test": "node --test"
   },

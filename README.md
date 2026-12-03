@@ -4,7 +4,7 @@ A single-page dashboard that runs free on Cloudflare (Workers + D1), so nothing 
 
 - **Calendar** – two Google calendars merged, read-only, duplicates collapsed (same title + same start = one item, badged "both"). Events your Discord bot adds appear here instantly.
 - **Weather** – Melbourne FL, Kingman AZ, Pittsburgh PA (Open-Meteo, no API key) plus a local-time clock for each.
-- **To-do**, **Ideas** (Personal / Research boards), **Research tracker** (papers, experiments, deadlines, reading), **Links**.
+- **To-do** (items created from the email check show a ✉️ and are never duplicated), **Ideas** (Personal / Research boards), **Research tracker** (papers, experiments, deadlines, reading), **Links**.
 - **Daily digest** (7am ET) and **weekly review** (Sundays) posted to Discord via webhook.
   The header has a **Send digest** button (and the review card a **Send review** button) to post either one on demand; they need the access token.
 - Installable as a phone/desktop app (PWA).
@@ -79,6 +79,17 @@ curl -X POST https://YOUR-SITE.workers.dev/api/todos \
   -H "Authorization: Bearer $API_TOKEN" -H "content-type: application/json" \
   -d '{"title":"Email Dr. Lee","due":"2026-12-10"}'
 ```
+
+## Upgrading an existing deployment
+
+When a release adds a file under `migrations/`, run it once **before** deploying the new code:
+
+```bash
+npm run db:migrate      # migrations/0001_todo_source_ref.sql: adds todos.source and todos.ref
+npm run deploy
+```
+
+Fresh installs just run `npm run db:init` (it already includes the changes).
 
 ## Discord bot
 

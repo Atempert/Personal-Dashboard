@@ -58,3 +58,20 @@ The dashboard posts the daily digest and weekly review automatically through a w
   If you already have any, list them for me instead of deleting them, and wait for my OK.
 - If I ask to see the digest, show it where I asked with `GET digest?format=text` (that does not post to the channel).
   Use `POST digest` only when I say to post it to the digest channel.
+
+### Email reply to-dos
+My daily email check keeps posting to #daily-digest exactly as it does now. In addition, each email that clearly needs
+a reply becomes its own to-do on the dashboard. This list is PUBLIC (anyone with the dashboard URL can read it), so keep it minimal.
+
+For each email in the "clearly needs a reply" list (not the "maybe" ones):
+
+    bash dashboard/dash.sh POST todos '{"title":"Reply to <Sender name>: <Subject>","due":"<today YYYY-MM-DD>","source":"email","ref":"<Gmail thread id>"}'
+
+- `title`: `Reply to <sender's display name>: <subject>`. Names and subject only. No email addresses, no message text,
+  no snippets, no notes. Strip "Re:"/"Fwd:" prefixes and keep it under 100 characters.
+- If a subject looks sensitive (medical, financial, legal, passwords or verification codes, anything personal),
+  use `Reply to <Sender name>: (see email)` instead of the subject.
+- `ref` is the Gmail thread id. Always send it. The dashboard uses it so the same email never creates a second to-do,
+  and an item I already checked off never comes back. A repeat returns HTTP 200 with `"duplicate":true`: that is normal, not an error.
+- A new item returns HTTP 201. Don't retry on 200. Report how many were created and how many already existed.
+- Never delete, complete or edit these to-dos unless I ask. I check them off myself.

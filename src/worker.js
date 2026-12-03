@@ -5,10 +5,13 @@ import { parseIcs, occurrences, toItem, dedupe } from './ics.js';
 // Whitelisted columns per table: keeps the generic CRUD safe from SQL injection via field names.
 const TABLES = {
   todos: {
-    cols: ['title', 'notes', 'due', 'done'],
+    cols: ['title', 'notes', 'due', 'done', 'source', 'ref'],
+    // `ref` (e.g. a Gmail thread id) is write-only: it is never returned, so public readers can't see it.
+    expose: 'id, title, notes, due, done, created_at, completed_at, source',
     required: ['title'],
     order: "done ASC, COALESCE(due, '9999') ASC, id DESC",
-    filters: ['done'],
+    filters: ['done', 'source'],
+    enums: { source: ['email'] },
   },
   ideas: {
     cols: ['board', 'title', 'body', 'tags', 'status'],
@@ -99,7 +102,7 @@ async function crud(request, env, table, id, url) {
 
   if (request.method === 'GET') {
     if (id) {
-      const row = await env.DB.prepare(`SELECT * FROM ${table} WHERE id = ?`).bind(id).first();
+      const row = await env.DB.prepare(`SELECT ${cfg.expose || '*'} FROM ${table} WHERE id = ?`).bind(id).first();
       return row ? json(row) : fail(404, 'not found');
     }
     const where = [], binds = [];
@@ -107,7 +110,7 @@ async function crud(request, env, table, id, url) {
       const v = url.searchParams.get(f);
       if (v !== null) { where.push(`${q(f)} = ?`); binds.push(f === 'done' ? (v === '1' || v === 'true' ? 1 : 0) : v); }
     }
-    const sql = `SELECT * FROM ${table}${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${cfg.order} LIMIT 500`;
+    const sql = `SELECT ${cfg.expose || '*'} FROM ${table}${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${cfg.order} LIMIT 500`;
     const { results } = await env.DB.prepare(sql).bind(...binds).all();
     return json(results);
   }
@@ -135,9 +138,15 @@ async function crud(request, env, table, id, url) {
   if (request.method === 'POST') {
     for (const col of cfg.required) if (!fields[col]) return fail(400, `${col} is required`);
     if (table === 'events' && fields.all_day === undefined) fields.all_day = /^\d{4}-\d{2}-\d{2}$/.test(fields.start) ? 1 : 0;
+    if (fields.ref) {
+      if (fields.ref.length > 200) return fail(400, 'ref must be 200 characters or fewer');
+      // Same ref seen before (open OR already completed/deleted-by-you): return it, never create a duplicate.
+      const existing = await env.DB.prepare(`SELECT ${cfg.expose || '*'} FROM ${table} WHERE ref = ?`).bind(fields.ref).first();
+      if (existing) return json({ ...existing, duplicate: true }, 200);
+    }
     const cols = Object.keys(fields);
     const res = await env.DB
-      .prepare(`INSERT INTO ${table} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) RETURNING *`)
+      .prepare(`INSERT INTO ${table} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) RETURNING ${cfg.expose || '*'}`)
       .bind(...cols.map((c) => fields[c]))
       .first();
     return json(res, 201);
@@ -152,7 +161,7 @@ async function crud(request, env, table, id, url) {
     if (table === 'todos' && 'done' in fields) sets.push(fields.done ? "completed_at = datetime('now')" : 'completed_at = NULL');
     if (cfg.touch) sets.push(`${cfg.touch} = datetime('now')`);
     const row = await env.DB
-      .prepare(`UPDATE ${table} SET ${sets.join(', ')} WHERE id = ? RETURNING *`)
+      .prepare(`UPDATE ${table} SET ${sets.join(', ')} WHERE id = ? RETURNING ${cfg.expose || '*'}`)
       .bind(...cols.map((c) => fields[c]), id)
       .first();
     return row ? json(row) : fail(404, 'not found');
