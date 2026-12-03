@@ -14,7 +14,10 @@
 <body>
   <header class="top">
     <div class="clocks" id="clocks" aria-label="Local times"></div>
-    <button id="settings-btn" class="ghost" title="Access token">🔑</button>
+    <div class="actions">
+      <button id="digest-btn" class="pill" title="Post today's digest to the Discord channel now">📣 Send digest</button>
+      <button id="settings-btn" class="ghost" title="Access token">🔑</button>
+    </div>
   </header>
 
   <main class="grid">
@@ -24,7 +27,7 @@
     <section class="card" id="ideas"><h2>Ideas</h2><div class="body"></div></section>
     <section class="card" id="research"><h2>Research tracker</h2><div class="body"></div></section>
     <section class="card" id="links"><h2>Links</h2><div class="body"></div></section>
-    <section class="card wide" id="review"><h2>Weekly review</h2><div class="body"></div></section>
+    <section class="card wide" id="review"><h2>Weekly review <button id="review-btn" class="pill" title="Post the weekly review to the Discord channel now">📣 Send review</button></h2><div class="body"></div></section>
   </main>
 
   <dialog id="settings">

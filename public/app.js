@@ -20,12 +20,12 @@ const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } c
 const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } };
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms = 3000) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 async function api(path, { method = 'GET', body } = {}) {
@@ -286,6 +286,22 @@ async function loadReview() {
       r.completed.length ? el('details', {}, el('summary', { class: 'muted' }, 'What I finished'), el('ul', {}, r.completed.map((t) => el('li', {}, t.title)))) : null);
   } catch (e) { fill(box, el('div', { class: 'warn' }, e.message)); }
 }
+
+// ---- post to Discord on demand ---------------------------------------------
+
+async function sendToDiscord(resource, btn, doneMsg) {
+  btn.disabled = true; // prevents double posts while the request is in flight
+  try {
+    await api(resource, { method: 'POST' });
+    toast(doneMsg);
+  } catch (e) {
+    toast(e.message, 7000); // errors can be long (e.g. wrong-channel guard), keep them readable
+  } finally {
+    btn.disabled = false;
+  }
+}
+$('#digest-btn').addEventListener('click', (ev) => sendToDiscord('digest', ev.currentTarget, 'Daily digest posted to Discord ✓'));
+$('#review-btn').addEventListener('click', (ev) => sendToDiscord('review', ev.currentTarget, 'Weekly review posted to Discord ✓'));
 
 // ---- settings / boot -------------------------------------------------------
 

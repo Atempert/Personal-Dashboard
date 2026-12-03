@@ -64,3 +64,8 @@ dialog input { width: 100%; margin-bottom: 10px; }
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #111; color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; }
 #toast.show { opacity: .95; }
 @media (max-width: 480px) { .grid { grid-template-columns: 1fr; padding: 10px; } }
+
+.actions { display: flex; align-items: center; gap: 8px; }
+button.pill { border-radius: 999px; font-size: .85rem; padding: 4px 12px; white-space: nowrap; }
+button.pill:disabled { opacity: .5; cursor: progress; }
+h2 button.pill { margin-left: auto; font-weight: 400; }

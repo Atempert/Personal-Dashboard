@@ -6,6 +6,7 @@ A single-page dashboard that runs free on Cloudflare (Workers + D1), so nothing 
 - **Weather** – Melbourne FL, Kingman AZ, Pittsburgh PA (Open-Meteo, no API key) plus a local-time clock for each.
 - **To-do**, **Ideas** (Personal / Research boards), **Research tracker** (papers, experiments, deadlines, reading), **Links**.
 - **Daily digest** (7am ET) and **weekly review** (Sundays) posted to Discord via webhook.
+  The header has a **Send digest** button (and the review card a **Send review** button) to post either one on demand; they need the access token.
 - Installable as a phone/desktop app (PWA).
 
 No login: anyone with the URL can *view*. Every *write* (UI or bot) needs the `API_TOKEN` bearer token.
