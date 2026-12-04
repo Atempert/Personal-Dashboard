@@ -22,11 +22,12 @@ while IFS='=' read -r k v || [ -n "$k" ]; do
   case "$k" in DASH_URL) DASH_URL=${v%/};; DASH_TOKEN) DASH_TOKEN=$v;; esac
 done < "$ENV_FILE"
 [ -n "$DASH_URL" ] || { echo "DASH_URL not set in $ENV_FILE" >&2; exit 2; }
+# Writes always need the token; reads send it too when present (trips, the digest, and the hidden to-do refs need it).
 if [ "$method" != GET ] && [ -z "$DASH_TOKEN" ]; then echo "DASH_TOKEN not set in $ENV_FILE" >&2; exit 2; fi
 
 # The token goes to curl on stdin (-K -), so it never shows up in a process list or the bot's own command text.
 cfg='header = "content-type: application/json"'
-[ "$method" != GET ] && cfg=$cfg$'\n'"header = \"Authorization: Bearer $DASH_TOKEN\""
+[ -n "$DASH_TOKEN" ] && cfg=$cfg$'\n'"header = \"Authorization: Bearer $DASH_TOKEN\""
 args=(-sS -m 20 -X "$method" -w $'\n%{http_code}' -K -)
 [ -n "$body" ] && args+=(--data "$body")
 

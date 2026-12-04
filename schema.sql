@@ -52,3 +52,16 @@ CREATE TABLE IF NOT EXISTS events (
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Where you are (private: the API requires the token even to read). Used for the digest's weather.
+CREATE TABLE IF NOT EXISTS trips (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  place TEXT NOT NULL,
+  label TEXT NOT NULL,
+  lat REAL NOT NULL,
+  lon REAL NOT NULL,
+  tz TEXT,
+  start TEXT NOT NULL,
+  "end" TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

@@ -75,3 +75,28 @@ For each email in the "clearly needs a reply" list (not the "maybe" ones):
   and an item I already checked off never comes back. A repeat returns HTTP 200 with `"duplicate":true`: that is normal, not an error.
 - A new item returns HTTP 201. Don't retry on 200. Report how many were created and how many already existed.
 - Never delete, complete or edit these to-dos unless I ask. I check them off myself.
+
+### Trips (where I am)
+The daily digest shows the weather for where I am: Melbourne, FL normally, or my current trip. Trips are private.
+
+- When I tell you where I'll be ("I'm in San Francisco Sunday through Thursday"), add one:
+
+      bash dashboard/dash.sh POST trips '{"place":"San Francisco, CA","start":"2026-12-06","end":"2026-12-10"}'
+
+  Dates are inclusive. Always put the state or country in `place`, so the right city is found.
+- Reply with the `label` the response returns (for example "San Francisco, California, US") and the dates, so I can catch a wrong match.
+- A 400 "could not find ..." means the place wasn't recognised. Ask me for the state or country. Don't guess.
+- `GET trips` lists them. `DELETE trips/<id>` needs my OK first, like any delete.
+- On a trip's first and last day the digest shows weather for both home and the trip.
+- If you see flights on my calendar, you may suggest adding the trip, but ask before adding it.
+
+### Auto-complete email to-dos
+After the daily email check, close the to-dos for emails I have since answered:
+
+1. `GET todos?source=email&done=0` returns the open email to-dos, including their `ref` (the Gmail thread id; only visible with the token).
+2. For each one whose thread is no longer in today's "needs a reply" list, open the thread and confirm my reply is the latest message, or that it clearly needs no reply. Only then collect its `ref`.
+3. If the Gmail search failed, errored or came back suspiciously empty, complete nothing. Never infer "replied" from a failure.
+4. `POST todos/complete '{"refs":["<ref>", ...]}'` (at most 50). It only completes open email to-dos with those refs.
+5. DM me one line: `Email to-dos: N created, M already existed, K completed`.
+
+Never complete, edit or delete any other to-do. I can untick an item on the dashboard if you got one wrong.

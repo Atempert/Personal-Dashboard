@@ -1,4 +1,8 @@
 import { parseIcs, occurrences, toItem, dedupe } from './ics.js';
+import {
+  WEATHER_LOCATIONS, HOME, activeTrip, digestLocations, formatWeatherLine, normalizePlace,
+  pickPlace, placeLabel, scheduledKind, tripLocation,
+} from './places.js';
 
 // ---- config --------------------------------------------------------------
 
@@ -41,12 +45,6 @@ const TABLES = {
     filters: [],
   },
 };
-
-const WEATHER_LOCATIONS = [
-  { name: 'Melbourne, FL', lat: 28.0836, lon: -80.6081, tz: 'America/New_York' },
-  { name: 'Kingman, AZ', lat: 35.1894, lon: -114.053, tz: 'America/Phoenix' },
-  { name: 'Pittsburgh, PA', lat: 40.4406, lon: -79.9959, tz: 'America/New_York' },
-];
 
 const MAX_LEN = 4000;
 
@@ -101,8 +99,10 @@ async function crud(request, env, table, id, url) {
   const q = (col) => `"${col}"`;
 
   if (request.method === 'GET') {
+    // `ref` is hidden from public readers; a caller with the token (the bot) may read it.
+    const sel = table === 'todos' && authorized(request, env) ? `${cfg.expose}, ref` : (cfg.expose || '*');
     if (id) {
-      const row = await env.DB.prepare(`SELECT ${cfg.expose || '*'} FROM ${table} WHERE id = ?`).bind(id).first();
+      const row = await env.DB.prepare(`SELECT ${sel} FROM ${table} WHERE id = ?`).bind(id).first();
       return row ? json(row) : fail(404, 'not found');
     }
     const where = [], binds = [];
@@ -110,7 +110,7 @@ async function crud(request, env, table, id, url) {
       const v = url.searchParams.get(f);
       if (v !== null) { where.push(`${q(f)} = ?`); binds.push(f === 'done' ? (v === '1' || v === 'true' ? 1 : 0) : v); }
     }
-    const sql = `SELECT ${cfg.expose || '*'} FROM ${table}${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${cfg.order} LIMIT 500`;
+    const sql = `SELECT ${sel} FROM ${table}${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY ${cfg.order} LIMIT 500`;
     const { results } = await env.DB.prepare(sql).bind(...binds).all();
     return json(results);
   }
@@ -172,10 +172,10 @@ async function crud(request, env, table, id, url) {
 
 // ---- weather -------------------------------------------------------------
 
-async function weather(ctx) {
+async function weather(ctx, env, locations = WEATHER_LOCATIONS) {
   const params = new URLSearchParams({
-    latitude: WEATHER_LOCATIONS.map((l) => l.lat).join(','),
-    longitude: WEATHER_LOCATIONS.map((l) => l.lon).join(','),
+    latitude: locations.map((l) => l.lat).join(','),
+    longitude: locations.map((l) => l.lon).join(','),
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
     temperature_unit: 'fahrenheit',
@@ -183,7 +183,7 @@ async function weather(ctx) {
     timezone: 'auto',
     forecast_days: '5',
   });
-  const upstream = `https://api.open-meteo.com/v1/forecast?${params}`;
+  const upstream = `${env.WEATHER_URL || 'https://api.open-meteo.com/v1/forecast'}?${params}`;
   const cache = caches.default;
   const key = new Request(upstream);
   let res = await cache.match(key);
@@ -197,7 +197,7 @@ async function weather(ctx) {
   const data = await res.json();
   const arr = Array.isArray(data) ? data : [data];
   return arr.map((d, i) => ({
-    ...WEATHER_LOCATIONS[i],
+    ...locations[i],
     current: d.current,
     daily: d.daily.time.map((t, j) => ({
       date: t,
@@ -207,6 +207,76 @@ async function weather(ctx) {
       precip: d.daily.precipitation_probability_max[j],
     })),
   }));
+}
+
+// ---- trips (private: even reads need the token) --------------------------
+
+const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+
+async function geocode(env, place) {
+  const [name, ...rest] = place.split(',');
+  const base = env.GEOCODE_URL || 'https://geocoding-api.open-meteo.com/v1/search';
+  const res = await fetch(`${base}?${new URLSearchParams({ name: name.trim(), count: '10', language: 'en', format: 'json' })}`);
+  if (!res.ok) throw Object.assign(new Error(`place lookup failed (HTTP ${res.status}); try again, or send lat and lon`), { status: 502 });
+  const { results = [] } = await res.json();
+  const hit = pickPlace(results, rest.join(','));
+  if (!hit) {
+    throw Object.assign(new Error(`could not find "${place}". Add the state or country (e.g. "San Francisco, CA"), or send lat and lon.`), { status: 400 });
+  }
+  return { label: placeLabel(hit), lat: hit.latitude, lon: hit.longitude, tz: hit.timezone };
+}
+
+async function tripsApi(request, env, id) {
+  if (!authorized(request, env)) return fail(401, 'missing or invalid bearer token');
+
+  if (request.method === 'GET') {
+    const { results } = await env.DB.prepare('SELECT id, place, label, lat, lon, tz, start, "end" FROM trips ORDER BY start DESC LIMIT 200').all();
+    return json(results);
+  }
+  if (request.method === 'DELETE') {
+    if (!id) return fail(400, 'id required');
+    const gone = await env.DB.prepare('DELETE FROM trips WHERE id = ? RETURNING id').bind(id).first();
+    return gone ? json({ ok: true, deleted: id }) : fail(404, 'not found');
+  }
+  if (request.method !== 'POST') return fail(405, 'method not allowed');
+
+  const body = await readBody(request);
+  if (!body) return fail(400, 'JSON object body required');
+  const place = typeof body.place === 'string' ? body.place.trim().slice(0, 100) : '';
+  if (!place) return fail(400, 'place is required');
+  if (!isDate(body.start) || !isDate(body.end)) return fail(400, 'start and end must be YYYY-MM-DD');
+  if (body.start > body.end) return fail(400, 'start must be on or before end');
+
+  let loc;
+  if (typeof body.lat === 'number' && typeof body.lon === 'number' && Math.abs(body.lat) <= 90 && Math.abs(body.lon) <= 180) {
+    loc = { label: place, lat: body.lat, lon: body.lon, tz: typeof body.tz === 'string' ? body.tz : null };
+  } else {
+    const known = WEATHER_LOCATIONS.find((k) => normalizePlace(k.name) === normalizePlace(place));
+    try { loc = known ? { label: known.name, lat: known.lat, lon: known.lon, tz: known.tz } : await geocode(env, place); }
+    catch (e) { return fail(e.status || 500, e.message); }
+  }
+  const row = await env.DB
+    .prepare('INSERT INTO trips (place, label, lat, lon, tz, start, "end") VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id, place, label, lat, lon, tz, start, "end"')
+    .bind(place, loc.label, loc.lat, loc.lon, loc.tz, body.start, body.end)
+    .first();
+  return json(row, 201);
+}
+
+// Mark open email-created to-dos done, by their write-only ref. Only source='email' and only open ones are touched.
+async function completeByRef(request, env) {
+  if (!authorized(request, env)) return fail(401, 'missing or invalid bearer token');
+  const body = await readBody(request);
+  const refs = body && Array.isArray(body.refs) ? body.refs.filter((r) => typeof r === 'string' && r && r.length <= 200) : null;
+  if (!refs || !refs.length) return fail(400, 'refs must be a non-empty array of strings');
+  if (refs.length > 50) return fail(400, 'at most 50 refs per call');
+  const items = [];
+  for (const ref of refs) {
+    const row = await env.DB
+      .prepare("UPDATE todos SET done = 1, completed_at = datetime('now') WHERE ref = ? AND source = 'email' AND done = 0 RETURNING id, title")
+      .bind(ref).first();
+    if (row) items.push(row);
+  }
+  return json({ completed: items.length, requested: refs.length, items });
 }
 
 // ---- calendar ------------------------------------------------------------
@@ -262,21 +332,47 @@ function localDate(tz, offsetDays = 0) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(Date.now() + offsetDays * 86400000));
 }
 
+const localDateOf = (iso, tz) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(iso));
+
+// Weather only for where you are: home normally, the trip location during a trip, both on the first and last day.
+async function digestWeather(env, ctx, today) {
+  try {
+    let trip = null;
+    try {
+      const { results } = await env.DB.prepare('SELECT * FROM trips').all();
+      trip = activeTrip(results, today);
+    } catch { /* trips table not migrated yet: behave as if at home */ }
+    const data = await weather(ctx, env, digestLocations(HOME, trip, today));
+    return data.map(formatWeatherLine);
+  } catch (e) {
+    console.error('digest weather failed', e);
+    return ['• Weather unavailable right now'];
+  }
+}
+
 async function buildDigest(env, ctx) {
   const tz = env.TZ || 'UTC';
   const today = localDate(tz);
-  const cal = await calendar(env, ctx, 2);
-  const todays = cal.events.filter((e) => (e.allDay ? e.start <= today && e.end > today : today === new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(e.start))));
+  const tomorrow = localDate(tz, 1);
+  const cal = await calendar(env, ctx, 3);
+  const eventsOn = (d) => cal.events.filter((e) => (e.allDay ? e.start <= d && e.end > d : localDateOf(e.start, tz) === d));
+  const todays = eventsOn(today);
+  const tomorrows = eventsOn(tomorrow);
   const { results: todos } = await env.DB.prepare("SELECT * FROM todos WHERE done = 0 ORDER BY COALESCE(due, '9999') ASC, id ASC").all();
   const overdue = todos.filter((t) => t.due && t.due < today);
   const dueToday = todos.filter((t) => t.due === today);
   const { results: deadlines } = await env.DB
     .prepare("SELECT title, due FROM research WHERE status != 'done' AND due IS NOT NULL AND due <= ? ORDER BY due ASC LIMIT 10")
     .bind(localDate(tz, 7)).all();
+  const weatherLines = await digestWeather(env, ctx, today);
 
+  const evLine = (e) => `• ${e.allDay ? 'All day' : fmtTime(e.start, tz)} — ${e.title}${e.location ? ` (${e.location})` : ''}`;
   const lines = [`**Good morning — ${new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())}**`, ''];
+  lines.push('**Weather**', ...weatherLines, '');
   lines.push('**Today**');
-  lines.push(...(todays.length ? todays.map((e) => `• ${e.allDay ? 'All day' : fmtTime(e.start, tz)} — ${e.title}${e.location ? ` (${e.location})` : ''}`) : ['• Nothing on the calendar']));
+  lines.push(...(todays.length ? todays.map(evLine) : ['• Nothing on the calendar']));
+  lines.push('', '**Tomorrow**');
+  lines.push(...(tomorrows.length ? tomorrows.map(evLine) : ['• Nothing on the calendar']));
   lines.push('', '**To-do**');
   if (overdue.length) lines.push(...overdue.map((t) => `• ⚠️ overdue (${t.due}): ${t.title}`));
   if (dueToday.length) lines.push(...dueToday.map((t) => `• due today: ${t.title}`));
@@ -287,7 +383,7 @@ async function buildDigest(env, ctx) {
     lines.push(...deadlines.map((d) => `• ${d.due}: ${d.title}`));
   }
   if (cal.errors.length) lines.push('', `_Calendar warnings: ${cal.errors.join('; ')}_`);
-  return { text: lines.join('\n'), today: todays, todos: { overdue, dueToday, open: todos.length }, deadlines };
+  return { text: lines.join('\n'), weather: weatherLines, today: todays, tomorrow: tomorrows, todos: { overdue, dueToday, open: todos.length }, deadlines };
 }
 
 async function buildReview(env, ctx) {
@@ -350,12 +446,17 @@ export default {
 
     const parts = url.pathname.split('/').filter(Boolean).slice(1); // after "api"
     const [resource, rawId] = parts;
+    // POST /api/todos/complete is the one non-numeric sub-path.
+    if (resource === 'todos' && rawId === 'complete' && request.method === 'POST') {
+      try { return await completeByRef(request, env); } catch (e) { console.error(e); return fail(500, e.message || 'internal error'); }
+    }
     const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : null;
     if (rawId && !id) return fail(404, 'not found');
 
     try {
       if (resource === 'health') return json({ ok: true, writeEnabled: !!env.API_TOKEN, feeds: !!env.ICS_FEEDS });
-      if (resource === 'weather' && request.method === 'GET') return json(await weather(ctx));
+      if (resource === 'weather' && request.method === 'GET') return json(await weather(ctx, env));
+      if (resource === 'trips') return await tripsApi(request, env, id);
       if (resource === 'calendar' && request.method === 'GET') {
         const days = Math.min(60, Math.max(1, Number(url.searchParams.get('days')) || 14));
         return json(await calendar(env, ctx, days));
@@ -369,6 +470,7 @@ export default {
         return json({ ok: true, posted: resource });
       }
       if (resource === 'digest' && request.method === 'GET') {
+        if (!authorized(request, env)) return fail(401, 'missing or invalid bearer token'); // may include where you are
         const d = await buildDigest(env, ctx);
         return url.searchParams.get('format') === 'text' ? new Response(d.text, { headers: { 'content-type': 'text/plain; charset=utf-8' } }) : json(d);
       }
@@ -382,8 +484,10 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    const weekly = event.cron === '0 14 * * SUN'; // must match the cron in wrangler.toml
-    const text = weekly ? (await buildReview(env, ctx)).text : (await buildDigest(env, ctx)).text;
+    // wrangler.toml schedules each post at both its EST and EDT UTC hour; only the tick matching local time posts.
+    const kind = scheduledKind(new Date(event.scheduledTime), env.TZ || 'UTC');
+    if (!kind) return;
+    const text = kind === 'review' ? (await buildReview(env, ctx)).text : (await buildDigest(env, ctx)).text;
     await postToDiscord(env, text);
   },
 };

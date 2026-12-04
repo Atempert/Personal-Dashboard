@@ -5,7 +5,7 @@ A single-page dashboard that runs free on Cloudflare (Workers + D1), so nothing 
 - **Calendar** – two Google calendars merged, read-only, duplicates collapsed (same title + same start = one item, badged "both"). Events your Discord bot adds appear here instantly.
 - **Weather** – Melbourne FL, Kingman AZ, Pittsburgh PA (Open-Meteo, no API key) plus a local-time clock for each.
 - **To-do** (items created from the email check show a ✉️ and are never duplicated), **Ideas** (Personal / Research boards), **Research tracker** (papers, experiments, deadlines, reading), **Links**.
-- **Daily digest** (7am ET) and **weekly review** (Sundays) posted to Discord via webhook.
+- **Daily digest** (7:00 ET all year) and **weekly review** (Sundays 9:00 ET) posted to Discord via webhook. The digest has the weather for where you are (home, or your current trip), today, tomorrow, and your to-dos.
   The header has a **Send digest** button (and the review card a **Send review** button) to post either one on demand; they need the access token.
 - Installable as a phone/desktop app (PWA).
 
@@ -66,11 +66,14 @@ Reads are public (`GET`). Writes need `Authorization: Bearer <API_TOKEN>`. All b
 | `/api/ideas` | `title`*, `board` (personal/research), `body`, `tags`, `status` (spark/exploring/active/shelved/done) |
 | `/api/research` | `title`*, `kind` (paper/experiment/deadline/reading), `url`, `due`, `status` (todo/in-progress/done), `notes` |
 | `/api/links` | `title`*, `url`*, `category` |
+| `/api/trips` (**private**: the token is needed even to read) | `place`* (e.g. `San Francisco, CA`), `start`*, `end`* (YYYY-MM-DD, inclusive); optional `lat`/`lon` to skip the place lookup. `GET`, `POST`, `DELETE /api/trips/<id>` only. |
 | `/api/events` | `title`*, `start`* (ISO 8601 with offset/Z, or YYYY-MM-DD for all-day), `end`, `location`, `notes` |
 
 `GET /api/<resource>`, `POST /api/<resource>`, `PATCH /api/<resource>/<id>`, `DELETE /api/<resource>/<id>`.
 Send now (token required): `POST /api/digest`, `POST /api/review` post to the Discord webhook immediately.
-Also: `GET /api/calendar?days=14`, `GET /api/weather`, `GET /api/digest?format=text`, `GET /api/review`, `GET /api/health`.
+`POST /api/todos/complete` with `{"refs":["<thread id>", ...]}` (token required, at most 50) marks open **email** to-dos done by their hidden `ref`; it never touches anything else.
+A to-do's `ref` is write-only for the public; a request with the token can read it.
+Also: `GET /api/calendar?days=14`, `GET /api/weather`, `GET /api/digest?format=text` (token required: it includes where you are), `GET /api/review`, `GET /api/health`.
 
 Example (what the Discord bot does):
 
@@ -85,7 +88,8 @@ curl -X POST https://YOUR-SITE.workers.dev/api/todos \
 When a release adds a file under `migrations/`, run it once **before** deploying the new code:
 
 ```bash
-npm run db:migrate      # migrations/0001_todo_source_ref.sql: adds todos.source and todos.ref
+npm run db:migrate        # migrations/0001_todo_source_ref.sql: adds todos.source and todos.ref (run once)
+npm run db:migrate:0002   # migrations/0002_trips.sql: adds the trips table (safe to re-run)
 npm run deploy
 ```
 
@@ -101,7 +105,9 @@ bot's `CLAUDE.md`. Setup details are in those files.
 
 - Calendar de-duplication: same title + same start time = one entry (badged "both" when it came from two feeds).
 - Flight duplicates (e.g. Gmail's auto "Flight to X (AA 123)" and a travel app's entry) collapse by flight code within 12 hours.
-- Cron times are UTC: the daily digest is 7am ET in winter and 8am ET in summer.
+- Cron times are UTC, so each post is scheduled at both its EST and EDT hour and the Worker only posts on the tick where the Eastern clock reads 7:00 (digest) or Sunday 9:00 (review). That keeps the times fixed through daylight saving.
+- Digest weather is for where you are: home (Melbourne, FL) normally, your trip's location while a trip is active, and both on a trip's first and last day. Trips are private and set through the bot. The public page still shows the three fixed cities.
+- The digest keeps working if the weather service is down ("Weather unavailable right now") or the trips table hasn't been migrated yet (home weather).
 - Writes need the bearer token; reads are public. Keep the URL private.
 
 ## Layout

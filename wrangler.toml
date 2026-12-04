@@ -15,9 +15,11 @@ binding = "DB"
 database_name = "personal-dashboard"
 database_id = "REPLACE_WITH_DATABASE_ID"
 
-# Cron times are UTC. 12:00 UTC = 7am EST / 8am EDT.
+# Cron times are UTC (see the note on the schedule below).
 [triggers]
-crons = ["0 12 * * *", "0 14 * * SUN"]   # daily digest, weekly review (Sundays)
+# Each post is scheduled at both its EST and EDT UTC hour; the Worker only posts on the tick where the Eastern clock
+# reads 7:00 (daily digest) or Sunday 9:00 (weekly review), so the times hold all year through daylight saving.
+crons = ["0 11 * * *", "0 12 * * *", "0 13 * * SUN", "0 14 * * SUN"]
 
 [vars]
 TZ = "America/New_York"
