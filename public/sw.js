@@ -1,5 +1,5 @@
 // Offline shell: static files are cached; /api is network-first with a cached fallback.
-const CACHE = 'dash-v3';
+const CACHE = 'dash-v4';
 const SHELL = ['/', '/style.css', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (e) => {

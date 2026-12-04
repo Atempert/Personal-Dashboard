@@ -290,6 +290,8 @@ async function loadReview() {
 // ---- approvals + bot/Claude Code messages (private: needs the token even to read) --------
 
 const WHO_LABEL = { bot: '🤖 Discord bot', 'claude-code': '🧠 Claude Code' };
+// D1 timestamps are UTC ("YYYY-MM-DD HH:MM:SS"); show them in the viewer's local time.
+const localTime = (s) => { const d = new Date(`${String(s).replace(' ', 'T')}Z`); return isNaN(d) ? s : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 
 async function decide(p, decision) {
   await api(`proposals/${p.id}/decide`, { method: 'POST', body: { decision, via: 'ui' } });
@@ -306,14 +308,15 @@ async function loadBridge() {
     const pendingRow = (p) => el('li', { class: 'proposal' },
       el('div', { class: 'grow' },
         el('b', {}, p.title), ' ', el('span', { class: 'chip' }, `from ${WHO_LABEL[p.proposed_by] || p.proposed_by}`),
+        el('span', { class: 'muted' }, ` · proposed ${localTime(p.created_at)}`),
         p.details ? el('p', { class: 'detail' }, p.details) : null),
       el('div', { class: 'actions' },
-        el('button', { class: 'primary', onclick: act(() => decide(p, 'approve'), loadBridge) }, 'Approve'),
-        el('button', { class: 'danger', onclick: act(() => decide(p, 'reject'), loadBridge) }, 'Reject')));
+        el('button', { class: 'approve', onclick: act(() => decide(p, 'approve'), loadBridge) }, '✓ Approve'),
+        el('button', { class: 'reject', onclick: act(() => decide(p, 'reject'), loadBridge) }, '✕ Reject')));
     const doneRow = (p) => el('li', {},
       el('span', { class: 'grow' }, p.title, p.result ? el('span', { class: 'muted' }, ` — ${p.result}`) : null),
       el('span', { class: `chip st-${p.status}` }, p.status === 'approved' ? 'approved · waiting to be done' : p.status),
-      p.decided_via ? el('span', { class: 'muted' }, `via ${p.decided_via}`) : null);
+      p.decided_via ? el('span', { class: 'muted' }, `via ${p.decided_via}${p.decided_at ? `, ${localTime(p.decided_at)}` : ''}`) : null);
     const msgRow = (m) => el('li', {}, el('span', { class: 'muted time' }, m.created_at.slice(5, 16)), el('span', { class: 'grow' }, el('b', {}, `${WHO_LABEL[m.author] || m.author}: `), m.body));
     fill(box,
       pending.length ? el('ul', {}, pending.map(pendingRow)) : el('p', { class: 'muted' }, 'Nothing is waiting for your decision.'),
