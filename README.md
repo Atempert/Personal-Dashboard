@@ -66,6 +66,7 @@ Reads are public (`GET`). Writes need `Authorization: Bearer <API_TOKEN>`. All b
 | `/api/ideas` | `title`*, `board` (personal/research), `body`, `tags`, `status` (spark/exploring/active/shelved/done) |
 | `/api/research` | `title`*, `kind` (paper/experiment/deadline/reading), `url`, `due`, `status` (todo/in-progress/done), `notes` |
 | `/api/links` | `title`*, `url`*, `category` |
+| `/api/messages`, `/api/proposals` (**private**, bot ⇄ Claude Code board and approval queue) | See `docs/bridge.md` and `bot/CLAUDE-dashboard.md`. Messages: `GET ?for=&unseen=1`, `POST`, `POST /seen`. Proposals: `GET ?status=`, `POST`, `POST /<id>/decide|notified|done`. |
 | `/api/trips` (**private**: the token is needed even to read) | `place`* (e.g. `San Francisco, CA`), `start`*, `end`* (YYYY-MM-DD, inclusive); optional `lat`/`lon` to skip the place lookup. `GET`, `POST`, `DELETE /api/trips/<id>` only. |
 | `/api/events` | `title`*, `start`* (ISO 8601 with offset/Z, or YYYY-MM-DD for all-day), `end`, `location`, `notes` |
 
@@ -90,6 +91,7 @@ When a release adds a file under `migrations/`, run it once **before** deploying
 ```bash
 npm run db:migrate        # migrations/0001_todo_source_ref.sql: adds todos.source and todos.ref (run once)
 npm run db:migrate:0002   # migrations/0002_trips.sql: adds the trips table (safe to re-run)
+npm run db:migrate:0003   # migrations/0003_bridge.sql: adds the messages + proposals tables (safe to re-run)
 npm run deploy
 ```
 

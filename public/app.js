@@ -28,9 +28,9 @@ function toast(msg, ms = 3000) {
   toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
-async function api(path, { method = 'GET', body } = {}) {
+async function api(path, { method = 'GET', body, auth = method !== 'GET' } = {}) {
   const headers = { 'content-type': 'application/json' };
-  if (method !== 'GET') {
+  if (auth) {
     const t = getToken();
     if (!t) { $('#settings').showModal(); throw new Error('Enter your access token first'); }
     headers.authorization = `Bearer ${t}`;
@@ -287,6 +287,41 @@ async function loadReview() {
   } catch (e) { fill(box, el('div', { class: 'warn' }, e.message)); }
 }
 
+// ---- approvals + bot/Claude Code messages (private: needs the token even to read) --------
+
+const WHO_LABEL = { bot: '🤖 Discord bot', 'claude-code': '🧠 Claude Code' };
+
+async function decide(p, decision) {
+  await api(`proposals/${p.id}/decide`, { method: 'POST', body: { decision, via: 'ui' } });
+  toast(decision === 'approve' ? 'Approved ✓' : 'Rejected');
+}
+
+async function loadBridge() {
+  const box = body('bridge');
+  if (!getToken()) { fill(box, el('p', { class: 'muted' }, 'Enter your access token (🔑) to see proposals and bot messages.')); return; }
+  try {
+    const [props, msgs] = await Promise.all([api('proposals?limit=30', { auth: true }), api('messages?limit=15', { auth: true })]);
+    const pending = props.filter((p) => p.status === 'pending');
+    const recent = props.filter((p) => p.status !== 'pending').slice(0, 8);
+    const pendingRow = (p) => el('li', { class: 'proposal' },
+      el('div', { class: 'grow' },
+        el('b', {}, p.title), ' ', el('span', { class: 'chip' }, `from ${WHO_LABEL[p.proposed_by] || p.proposed_by}`),
+        p.details ? el('p', { class: 'detail' }, p.details) : null),
+      el('div', { class: 'actions' },
+        el('button', { class: 'primary', onclick: act(() => decide(p, 'approve'), loadBridge) }, 'Approve'),
+        el('button', { class: 'danger', onclick: act(() => decide(p, 'reject'), loadBridge) }, 'Reject')));
+    const doneRow = (p) => el('li', {},
+      el('span', { class: 'grow' }, p.title, p.result ? el('span', { class: 'muted' }, ` — ${p.result}`) : null),
+      el('span', { class: `chip st-${p.status}` }, p.status === 'approved' ? 'approved · waiting to be done' : p.status),
+      p.decided_via ? el('span', { class: 'muted' }, `via ${p.decided_via}`) : null);
+    const msgRow = (m) => el('li', {}, el('span', { class: 'muted time' }, m.created_at.slice(5, 16)), el('span', { class: 'grow' }, el('b', {}, `${WHO_LABEL[m.author] || m.author}: `), m.body));
+    fill(box,
+      pending.length ? el('ul', {}, pending.map(pendingRow)) : el('p', { class: 'muted' }, 'Nothing is waiting for your decision.'),
+      recent.length ? el('details', {}, el('summary', { class: 'muted' }, 'Recent decisions'), el('ul', {}, recent.map(doneRow))) : null,
+      el('details', {}, el('summary', { class: 'muted' }, 'Bot ⇄ Claude Code messages'), msgs.length ? el('ul', {}, msgs.map(msgRow)) : el('p', { class: 'muted' }, 'No messages yet.')));
+  } catch (e) { fill(box, el('div', { class: 'warn' }, e.message)); }
+}
+
 // ---- post to Discord on demand ---------------------------------------------
 
 async function sendToDiscord(resource, btn, doneMsg) {
@@ -308,16 +343,16 @@ $('#review-btn').addEventListener('click', (ev) => sendToDiscord('review', ev.cu
 $('#settings-btn').addEventListener('click', () => { $('#token-input').value = getToken(); $('#settings').showModal(); });
 $('#settings').addEventListener('close', () => {
   const v = $('#settings').returnValue;
-  if (v === 'save') { setToken($('#token-input').value.trim()); toast('Token saved'); }
-  if (v === 'clear') { setToken(''); toast('Token cleared'); }
+  if (v === 'save') { setToken($('#token-input').value.trim()); toast('Token saved'); loadBridge(); }
+  if (v === 'clear') { setToken(''); toast('Token cleared'); loadBridge(); }
 });
 
-const refreshAll = () => Promise.all([loadAgenda(), loadWeather(), loadTodos(), loadIdeas(), loadResearch(), loadLinks(), loadReview()]);
+const refreshAll = () => Promise.all([loadAgenda(), loadWeather(), loadTodos(), loadIdeas(), loadResearch(), loadLinks(), loadReview(), loadBridge()]);
 
 renderClocks();
 setInterval(renderClocks, 15000);
 refreshAll();
-setInterval(() => { if (!document.hidden) { loadAgenda(); loadTodos(); } }, 5 * 60 * 1000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadAgenda(); loadTodos(); renderClocks(); } });
+setInterval(() => { if (!document.hidden) { loadAgenda(); loadTodos(); loadBridge(); } }, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadAgenda(); loadTodos(); loadBridge(); renderClocks(); } });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
