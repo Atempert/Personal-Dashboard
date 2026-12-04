@@ -74,3 +74,6 @@ li.proposal { align-items: flex-start; flex-wrap: wrap; }
 .proposal .detail { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; color: var(--muted); }
 .st-rejected { color: var(--danger); }
 .st-done { color: var(--ok); }
+button.approve { background: var(--ok); color: #fff; border-color: var(--ok); font-weight: 600; }
+button.reject { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+button.approve:hover, button.reject:hover { filter: brightness(1.1); }
