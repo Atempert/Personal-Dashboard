@@ -1,3 +1,4 @@
+import { messagesApi, proposalsApi } from './bridge.js';
 import { parseIcs, occurrences, toItem, dedupe } from './ics.js';
 import {
   WEATHER_LOCATIONS, HOME, activeTrip, digestLocations, formatWeatherLine, normalizePlace,
@@ -449,6 +450,17 @@ export default {
     // POST /api/todos/complete is the one non-numeric sub-path.
     if (resource === 'todos' && rawId === 'complete' && request.method === 'POST') {
       try { return await completeByRef(request, env); } catch (e) { console.error(e); return fail(500, e.message || 'internal error'); }
+    }
+    // Bridge routes: /api/messages[/seen] and /api/proposals[/:id[/decide|notified|done]]; all private (token required).
+    if (resource === 'messages' || resource === 'proposals') {
+      if (!authorized(request, env)) return fail(401, 'missing or invalid bearer token');
+      const helpers = { json, fail, authorized, readBody };
+      try {
+        if (resource === 'messages') return await messagesApi(request, env, url, parts[1] || null, helpers);
+        const pid = parts[1] && /^\d+$/.test(parts[1]) ? Number(parts[1]) : null;
+        if (parts[1] && !pid) return fail(404, 'not found');
+        return await proposalsApi(request, env, url, pid, parts[2] || null, helpers);
+      } catch (e) { console.error(e); return fail(500, e.message || 'internal error'); }
     }
     const id = rawId && /^\d+$/.test(rawId) ? Number(rawId) : null;
     if (rawId && !id) return fail(404, 'not found');

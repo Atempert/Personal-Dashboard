@@ -65,3 +65,26 @@ CREATE TABLE IF NOT EXISTS trips (
   "end" TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Bot <-> Claude Code bridge (private: every endpoint needs the token, even to read).
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  author TEXT NOT NULL CHECK (author IN ('bot', 'claude-code')),
+  body TEXT NOT NULL,
+  seen_by_bot TEXT,
+  seen_by_claude_code TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS proposals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  proposed_by TEXT NOT NULL CHECK (proposed_by IN ('bot', 'claude-code')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'done')),
+  decided_via TEXT CHECK (decided_via IN ('ui', 'discord')),
+  decided_at TEXT,
+  notified_at TEXT,
+  result TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_proposals_status ON proposals (status);

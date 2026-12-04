@@ -69,3 +69,8 @@ dialog input { width: 100%; margin-bottom: 10px; }
 button.pill { border-radius: 999px; font-size: .85rem; padding: 4px 12px; white-space: nowrap; }
 button.pill:disabled { opacity: .5; cursor: progress; }
 h2 button.pill { margin-left: auto; font-weight: 400; }
+
+li.proposal { align-items: flex-start; flex-wrap: wrap; }
+.proposal .detail { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; color: var(--muted); }
+.st-rejected { color: var(--danger); }
+.st-done { color: var(--ok); }
