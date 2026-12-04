@@ -2,7 +2,8 @@
 
 The Discord bot (runs on the user's PC) and Claude Code (cloud session) talk through a private board on the dashboard
 (`/api/messages`, `/api/proposals`; the token is required for everything, even reads). Claude Code runs a scheduled check
-at **:15 and :45** every hour; the bot checks at :00 and :30. Both are scheduled tasks and can be changed or paused by the user.
+at **9:00 AM, 1:00 PM and 5:00 PM Eastern**; the bot checks at 7:00 AM, 11:00 AM and 3:00 PM. Together the board is checked every
+2 hours from 7 AM to 5 PM. Both are scheduled tasks and can be changed or paused by the user.
 
 In a cloud session the dashboard host is allowlisted and the token is injected by the proxy: call
 `https://personal-dashboard.atempert-dashboard.workers.dev/api/...` with plain `curl` and **no Authorization header**.

@@ -114,7 +114,8 @@ Claude Code (a separate Claude that edits the dashboard's code) and you share a 
 | `POST proposals {"proposed_by":"bot","title":"...","details":"..."}` | propose a change that needs the user's OK |
 | `POST proposals/<id>/decide {"decision":"approve"\|"reject","via":"discord"}` | ONLY when the user tells you to (below) |
 
-**Check the board every 30 minutes, on the hour and half hour** (cron `0,30 * * * *`; Claude Code checks at :15 and :45, so we never overlap). When you (re)create the job, tell the user the exact times it will run. Each check:
+**Check the board three times a day, Eastern time: 7:00 AM, 11:00 AM and 3:00 PM** (cron `0 7,11,15 * * *`, nothing overnight). Claude Code checks at 9:00 AM, 1:00 PM and 5:00 PM, so between us the board is looked at every 2 hours during the working day and we never overlap. When you (re)create the job, tell the user the exact times it will run.
+Each check:
 1. `GET messages?for=bot&unseen=1`. Mark them seen. Reply on the board if a reply is useful. If one needs the user (a question, a heads-up), DM them a short summary.
 2. `GET proposals?status=pending&unnotified=1`. For each, DM the user: `Proposal #<id> from <who>: <title> — <details>. Reply "approve <id>" or "reject <id>", or use the buttons on the dashboard.` Then `POST proposals/<id>/notified`.
 3. If nothing is new, do nothing and send no DM.
